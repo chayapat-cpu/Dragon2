@@ -1,0 +1,135 @@
+HTML
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>AR Golden Dragons</title>
+    <!-- นำเข้า A-Frame และ AR.js -->
+    <script src="https://aframe.io/releases/1.3.0/aframe.min.js"></script>
+    <script src="https://raw.githack.com/AR-js-org/AR.js/master/aframe/build/aframe-ar.js"></script>
+
+    <style>
+        /* จัดรูปแบบปุ่มสำหรับกดเร่งความเร็ว */
+        .ui-container {
+            position: absolute;
+            bottom: 20px;
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            z-index: 1000; /* ให้อยู่เหนือกล้อง AR */
+            pointer-events: none;
+        }
+        #speedButton {
+            pointer-events: auto;
+            padding: 15px 30px;
+            font-size: 18px;
+            font-weight: bold;
+            color: #fff;
+            background: linear-gradient(45deg, #FFD700, #FFA500);
+            border: 2px solid #fff;
+            border-radius: 30px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+            cursor: pointer;
+            transition: transform 0.1s;
+        }
+        #speedButton:active {
+            transform: scale(0.95);
+        }
+    </style>
+
+    <script>
+        // สร้าง Component พิเศษสำหรับเปลี่ยนโมเดล 3D ให้เป็นสีทองมันวาว (Golden Material)
+        AFRAME.registerComponent('golden-material', {
+            init: function () {
+                this.el.addEventListener('model-loaded', () => {
+                    const obj = this.el.getObject3D('mesh');
+                    if (obj) {
+                        obj.traverse((node) => {
+                            if (node.isMesh) {
+                                node.material = new THREE.MeshStandardMaterial({
+                                    color: 0xFFD700,   // สีทอง
+                                    metalness: 1.0,    // ความเป็นโลหะ (สะท้อนแสง)
+                                    roughness: 0.2     // ความหยาบ (ยิ่งน้อยยิ่งเงา)
+                                });
+                            }
+                        });
+                    }
+                });
+            }
+        });
+    </script>
+</head>
+<body style="margin: 0; overflow: hidden;">
+
+    <!-- UI ปุ่มกดเร่งความเร็ว -->
+    <div class="ui-container">
+        <button id="speedButton">⚡ เพิ่มความเร็วบินวน</button>
+    </div>
+
+    <!-- ส่วนของ AR Scene -->
+    <a-scene embedded arjs="sourceType: webcam; debugUIEnabled: false;" renderer="antialias: true; colorManagement: true;">
+        
+        <!-- โหลด Asset (โมเดล 3D) -->
+        <a-assets>
+            <!-- 
+               ข้อควรระวัง: คุณต้องมีไฟล์ dragon.glb ในโฟลเดอร์เดียวกับไฟล์นี้ 
+               หากไม่มี สามารถใช้ URL โมเดลฟรีชั่วคราวได้ (ด้านล่างนี้เป็นตัวอย่างโมเดลนก/มังกรจำลอง)
+            -->
+            <a-asset-item id="dragonModel" src="https://cdn.aframe.io/test-models/models/glTF-2.0/virtualcity/VC.gltf"></a-asset-item>
+        </a-assets>
+
+        <!-- จัดแสงให้โมเดลดูมีความคมชัดและสมจริง -->
+        <a-light type="ambient" color="#ffffff" intensity="0.5"></a-light>
+        <a-light type="directional" color="#ffffff" intensity="1.5" position="-1 2 1"></a-light>
+
+        <!-- กำหนด Marker เป็นรูปแบบ Hiro -->
+        <a-marker preset="hiro">
+            
+            <!-- แกนหมุนหลัก (จุดศูนย์กลางที่จะให้มังกรบินวน) -->
+            <!-- ตั้งค่าความเร็วเริ่มต้นที่ 5 วินาทีต่อ 1 รอบ (dur: 5000) -->
+            <a-entity id="dragonGroup" animation="property: rotation; to: 0 360 0; loop: true; dur: 5000; easing: linear">
+                
+                <!-- มังกรตัวที่ 1 (ทิศ 0 องศา) -->
+                <a-entity gltf-model="#dragonModel" golden-material 
+                          position="1.5 0 0" scale="0.05 0.05 0.05" rotation="0 90 0">
+                </a-entity>
+
+                <!-- มังกรตัวที่ 2 (ทิศ 120 องศา) -->
+                <a-entity gltf-model="#dragonModel" golden-material 
+                          position="-0.75 0 1.299" scale="0.05 0.05 0.05" rotation="0 210 0">
+                </a-entity>
+
+                <!-- มังกรตัวที่ 3 (ทิศ 240 องศา) -->
+                <a-entity gltf-model="#dragonModel" golden-material 
+                          position="-0.75 0 -1.299" scale="0.05 0.05 0.05" rotation="0 330 0">
+                </a-entity>
+
+            </a-entity>
+        </a-marker>
+
+        <!-- กล้องสำหรับมองภาพ AR -->
+        <a-entity camera></a-entity>
+    </a-scene>
+
+    <!-- สคริปต์ควบคุมปุ่มกดเร่งความเร็ว -->
+    <script>
+        const btn = document.getElementById('speedButton');
+        const dragonGroup = document.getElementById('dragonGroup');
+        let isFast = false;
+
+        btn.addEventListener('click', () => {
+            isFast = !isFast;
+            // ถ้ากดแล้วให้เร็วขึ้น (รอบละ 1.5 วินาที) ถ้ากดอีกครั้งให้กลับไปความเร็วปกติ (รอบละ 5 วินาที)
+            const duration = isFast ? 1500 : 5000;
+            
+            // อัปเดต animation
+            dragonGroup.setAttribute('animation', `property: rotation; to: 0 360 0; loop: true; dur: ${duration}; easing: linear`);
+            
+            // อัปเดตข้อความบนปุ่ม
+            btn.innerHTML = isFast ? '🐌 ลดความเร็ว' : '⚡ เพิ่มความเร็วบินวน';
+            btn.style.background = isFast ? 'linear-gradient(45deg, #FF4500, #FF0000)' : 'linear-gradient(45deg, #FFD700, #FFA500)';
+        });
+    </script>
+</body>
+</html>
